@@ -1,3 +1,30 @@
-<resources>
-    <string name="app_name">safevision</string>
+<resources xmlns:android="http://schemas.android.com/apk/res/android" xmlns:app="http://schemas.android.com/apk/res-auto" xmlns:tools="http://schemas.android.com/tools">
+    <string name="app_name">SafeVision</string>
+    <string name="brand_subtitle">Akıllı Engel Algılama ve İzleme</string>
+    <string name="sign_in_title">Yetkili Yakın Girişi</string>
+    <string name="register_title">Yetkili Yakın Kaydı</string>
+    <string name="email_label">E-posta</string>
+    <string name="password_label">Şifre</string>
+    <string name="name_label">Ad soyad</string>
+    <string name="confirm_password_label">Şifre tekrarı</string>
+    <string name="device_id">BELT-01</string>
+    <string name="phone_location">Telefon konumu</string>
+    <string name="phone_location_active">Telefon konumu aktif</string>
+    <string name="location_permission_needed">Konum izni gerekli</string>
+    <string name="location_pending">Konum alınıyor…</string>
+    <string name="open_in_maps">Google Haritalar’da aç</string>
+    <string name="sensor_details">Sensör detay</string>
+    <string name="panel">Panel</string>
+    <string name="history">Olay geçmişi</string>
+    <string name="history_empty_title">Henüz olay kaydı yok</string>
+    <string name="history_empty_message">Bu cihaz için geçmiş olay kayıtları burada görüntülenecek.</string>
+    <string name="active_alerts">Aktif uyarılar</string>
+    <string name="no_active_alerts">Şu an aktif tehlike uyarısı yok</string>
+    <string name="obstacles">Çevredeki engeller</string>
+    <string name="sos_workflow">SOS müdahale akışı</string>
+    <string name="sign_in_error">E-posta veya şifre hatalı. Bilgileri kontrol edip tekrar deneyin.</string>
+    <string name="register_error">Bilgileri kontrol edip tekrar deneyin.</string>
+    <string name="registration_success">Hesap oluşturuldu. Giriş yapabilirsiniz.</string>
+    <string name="map_coordinates_title">Konum koordinatları</string>
+    <string name="map_coordinates_message">%1$s</string>
 </resources>

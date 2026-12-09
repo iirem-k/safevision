@@ -1,5 +1,19 @@
 <?xml version="1.0" encoding="utf-8"?>
-<resources>
+<resources xmlns:android="http://schemas.android.com/apk/res/android" xmlns:app="http://schemas.android.com/apk/res-auto" xmlns:tools="http://schemas.android.com/tools">
     <color name="black">#FF000000</color>
     <color name="white">#FFFFFFFF</color>
+    <color name="navy">#0F2233</color>
+    <color name="ink">#10222B</color>
+    <color name="teal">#0F766E</color>
+    <color name="teal_light">#D5EEEB</color>
+    <color name="muted">#566872</color>
+    <color name="muted_light">#B7C6CF</color>
+    <color name="canvas">#E9EEED</color>
+    <color name="card_border">#D3DCDA</color>
+    <color name="safe">#15803D</color>
+    <color name="safe_bg">#DCF1E4</color>
+    <color name="warning">#B45309</color>
+    <color name="warning_bg">#FBE4D5</color>
+    <color name="critical">#C1272D</color>
+    <color name="critical_bg">#FDE8EA</color>
 </resources>
