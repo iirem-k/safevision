@@ -27,4 +27,6 @@
     <string name="registration_success">Hesap oluşturuldu. Giriş yapabilirsiniz.</string>
     <string name="map_coordinates_title">Konum koordinatları</string>
     <string name="map_coordinates_message">%1$s</string>
+    <string name="sos_location_unavailable">SOS konumu alınamadı.</string>
+    <string name="phone_location_unavailable">Konum hizmeti kullanılamıyor.</string>
 </resources>

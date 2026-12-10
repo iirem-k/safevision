@@ -1,0 +1,30 @@
+{
+  "project_info": {
+    "project_number": "378965334292",
+    "firebase_url": "https://safevision-28eb0-default-rtdb.europe-west1.firebasedatabase.app",
+    "project_id": "safevision-28eb0",
+    "storage_bucket": "safevision-28eb0.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:378965334292:android:946aaa8222137895ba0a01",
+        "android_client_info": {
+          "package_name": "com.example.safevision"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyC4StRrKBHXVOXJDE0v4_HbNjpwlUqGrXk"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

@@ -1,16 +1,11 @@
 package com.example.safevision.ui
 
 import android.Manifest
-import android.content.ActivityNotFoundException
-import android.content.Intent
 import android.content.pm.PackageManager
-import android.net.Uri
 import android.os.Bundle
 import android.view.View
 import android.widget.TextView
-import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.appcompat.app.AlertDialog
 import androidx.core.content.ContextCompat
 import androidx.fragment.app.Fragment
 import androidx.lifecycle.Lifecycle
@@ -20,11 +15,11 @@ import androidx.lifecycle.repeatOnLifecycle
 import androidx.navigation.fragment.findNavController
 import com.example.safevision.R
 import com.example.safevision.data.ObstacleReading
+import com.example.safevision.data.SosEvent
 import com.example.safevision.data.SosStatus
 import com.example.safevision.databinding.FragmentDashboardBinding
 import com.example.safevision.location.PhoneCoordinate
 import kotlinx.coroutines.launch
-import java.util.Locale
 
 class DashboardFragment : Fragment(R.layout.fragment_dashboard) {
     private var _binding: FragmentDashboardBinding? = null
@@ -33,7 +28,9 @@ class DashboardFragment : Fragment(R.layout.fragment_dashboard) {
 
     private val locationPermissionLauncher =
         registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { results ->
-            viewModel.setLocationPermissionGranted(results.values.any { it })
+            viewModel.setLocationPermissionGranted(
+                results.values.any { it } && hasLocationPermission()
+            )
         }
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
@@ -50,7 +47,7 @@ class DashboardFragment : Fragment(R.layout.fragment_dashboard) {
         }
         binding.sosActionButton.setOnClickListener { viewModel.advanceSos() }
         binding.openMapsButton.setOnClickListener { openCurrentLocation() }
-        binding.sosLocation.setOnClickListener { openCurrentLocation() }
+        binding.sosLocation.setOnClickListener { openSosLocation() }
 
         viewLifecycleOwner.lifecycleScope.launch {
             viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
@@ -61,15 +58,7 @@ class DashboardFragment : Fragment(R.layout.fragment_dashboard) {
     }
 
     private fun requestLocationIfNeeded() {
-        val fineGranted = ContextCompat.checkSelfPermission(
-            requireContext(),
-            Manifest.permission.ACCESS_FINE_LOCATION
-        ) == PackageManager.PERMISSION_GRANTED
-        val coarseGranted = ContextCompat.checkSelfPermission(
-            requireContext(),
-            Manifest.permission.ACCESS_COARSE_LOCATION
-        ) == PackageManager.PERMISSION_GRANTED
-        if (fineGranted || coarseGranted) {
+        if (hasLocationPermission()) {
             viewModel.setLocationPermissionGranted(true)
         } else {
             locationPermissionLauncher.launch(
@@ -78,6 +67,25 @@ class DashboardFragment : Fragment(R.layout.fragment_dashboard) {
                     Manifest.permission.ACCESS_COARSE_LOCATION
                 )
             )
+        }
+    }
+
+    private fun hasLocationPermission(): Boolean {
+        val fineGranted = ContextCompat.checkSelfPermission(
+            requireContext(),
+            Manifest.permission.ACCESS_FINE_LOCATION
+        ) == PackageManager.PERMISSION_GRANTED
+        val coarseGranted = ContextCompat.checkSelfPermission(
+            requireContext(),
+            Manifest.permission.ACCESS_COARSE_LOCATION
+        ) == PackageManager.PERMISSION_GRANTED
+        return fineGranted || coarseGranted
+    }
+
+    override fun onResume() {
+        super.onResume()
+        if (::viewModel.isInitialized) {
+            viewModel.setLocationPermissionGranted(hasLocationPermission())
         }
     }
 
@@ -91,7 +99,8 @@ class DashboardFragment : Fragment(R.layout.fragment_dashboard) {
         binding.lastUpdateMetric.metricLabel.text = "Son veri"
         binding.lastUpdateMetric.metricValue.text = "${telemetry.secondsSinceUpdate} sn önce"
         binding.batteryMetric.metricLabel.text = "Pil"
-        binding.batteryMetric.metricValue.text = "%${telemetry.batteryPercent}"
+        binding.batteryMetric.metricValue.text =
+            telemetry.batteryStatus ?: "%${telemetry.batteryPercent}"
         binding.wifiMetric.metricLabel.text = "Wi-Fi"
         binding.wifiMetric.metricValue.text = "${telemetry.wifiDbm} dBm"
         bindDistance(
@@ -145,8 +154,12 @@ class DashboardFragment : Fragment(R.layout.fragment_dashboard) {
                 if (activeSos) R.color.critical else R.color.teal
             )
         )
-        renderSosWorkflow(sosStatus)
-        renderLocation(state.coordinate, state.hasLocationPermission)
+        renderSosWorkflow(sosStatus, state.sosEvent)
+        renderLocation(
+            state.coordinate,
+            state.hasLocationPermission,
+            state.locationUnavailable
+        )
     }
 
     private fun bindDistance(
@@ -157,7 +170,8 @@ class DashboardFragment : Fragment(R.layout.fragment_dashboard) {
         isSos: Boolean
     ) {
         name.text = obstacle.direction
-        value.text = "${obstacle.distanceCm} cm · ${obstacle.state}"
+        value.text = obstacle.distanceCm?.let { "$it cm · ${obstacle.state}" }
+            ?: "— · ${obstacle.state}"
         val color = when (obstacle.state) {
             "Kritik" -> R.color.critical
             "Uyarı" -> R.color.warning
@@ -183,7 +197,7 @@ class DashboardFragment : Fragment(R.layout.fragment_dashboard) {
         }
     }
 
-    private fun renderSosWorkflow(status: SosStatus?) {
+    private fun renderSosWorkflow(status: SosStatus?, event: SosEvent?) {
         if (status == null) return
         binding.dashboardContent.removeView(binding.sosWorkflowCard)
         val obstaclesIndex = binding.dashboardContent.indexOfChild(binding.obstaclesCard)
@@ -193,23 +207,42 @@ class DashboardFragment : Fragment(R.layout.fragment_dashboard) {
         } else {
             "SOS alarmı kapatıldı"
         }
-        binding.sosActor.text = "İşlemi yapan: ${viewModel.dashboardState.value.userEmail} · 14:33"
-        binding.sosLocation.text = viewModel.dashboardState.value.coordinate?.let {
-            "Telefon konumu: maps.google.com/?q=${formatMapCoordinate(it)}"
-        } ?: "Telefon konumu: ${getString(R.string.location_pending)}"
+        binding.sosActor.text = event?.let {
+            "${SafeLocationMap.formatReason(it.reason)} · " +
+                SafeLocationMap.formatTimestamp(it.triggeredAt) + " · " +
+                SafeLocationMap.formatWriteState(it.writeState)
+        } ?: "SOS olayı kaydediliyor"
+        val eventCoordinate = SafeLocationMap.coordinate(event)
+        binding.sosLocation.text = buildString {
+            append(event?.let { SafeLocationMap.formatTimestamp(it.triggeredAt) }
+                ?: getString(R.string.location_pending))
+            append("\n")
+            append(
+                eventCoordinate?.let {
+                    "Telefon konumu: ${SafeLocationMap.formatCoordinate(it)} (±${it.accuracyMeters.toInt()} m)"
+                } ?: getString(R.string.sos_location_unavailable)
+            )
+            append(" · Haritada aç")
+        }
         binding.sosActionButton.text = status.nextAction
         binding.sosActionButton.isEnabled = status.isActive
         val currentIndex = if (status == SosStatus.CLOSED) 4 else status.stepIndex + 1
-        renderSosStep(binding.sosStepNew, SosStatus.NEW, currentIndex)
-        renderSosStep(binding.sosStepSeen, SosStatus.SEEN, currentIndex)
-        renderSosStep(binding.sosStepContacted, SosStatus.CONTACTED, currentIndex)
-        renderSosStep(binding.sosStepClosed, SosStatus.CLOSED, currentIndex)
+        renderSosStep(binding.sosStepNew, SosStatus.NEW, currentIndex, event?.triggeredAt)
+        renderSosStep(binding.sosStepSeen, SosStatus.SEEN, currentIndex, event?.triggeredAt)
+        renderSosStep(
+            binding.sosStepContacted,
+            SosStatus.CONTACTED,
+            currentIndex,
+            event?.triggeredAt
+        )
+        renderSosStep(binding.sosStepClosed, SosStatus.CLOSED, currentIndex, event?.triggeredAt)
     }
 
     private fun renderSosStep(
         step: com.example.safevision.databinding.RowSosStepBinding,
         stepStatus: SosStatus,
-        currentIndex: Int
+        currentIndex: Int,
+        triggeredAt: String?
     ) {
         val completed = currentIndex > stepStatus.stepIndex
         val current = currentIndex == stepStatus.stepIndex
@@ -228,93 +261,54 @@ class DashboardFragment : Fragment(R.layout.fragment_dashboard) {
             )
         )
         step.stepDetail.text = when {
-            stepStatus == SosStatus.NEW -> "Alarm 14:32'de alındı"
+            stepStatus == SosStatus.NEW -> triggeredAt?.let {
+                "Alarm ${SafeLocationMap.formatTimestamp(it)} alındı"
+            } ?: "Alarm zamanı bekleniyor"
             current -> "İşlem bekliyor"
             completed -> "Tamamlandı"
             else -> "Bekleniyor"
         }
     }
 
-    private fun renderLocation(coordinate: PhoneCoordinate?, hasPermission: Boolean) {
+    private fun renderLocation(
+        coordinate: PhoneCoordinate?,
+        hasPermission: Boolean,
+        locationUnavailable: Boolean
+    ) {
         binding.locationStatus.text = when {
             coordinate != null -> getString(R.string.phone_location_active)
-            hasPermission -> getString(R.string.location_pending)
-            else -> getString(R.string.location_permission_needed)
+            !hasPermission -> getString(R.string.location_permission_needed)
+            locationUnavailable -> getString(R.string.phone_location_unavailable)
+            else -> getString(R.string.location_pending)
         }
-        binding.locationCoordinates.text = coordinate?.let(::formatCoordinate)
-            ?: getString(R.string.location_pending)
-        binding.sosLocation.text = coordinate?.let {
-            "Telefon konumu: maps.google.com/?q=${formatMapCoordinate(it)}"
-        } ?: "Telefon konumu: ${getString(R.string.location_pending)}"
-    }
-
-    private fun openMaps(coordinate: PhoneCoordinate) {
-        val query = formatMapCoordinate(coordinate)
-        val mapsIntent = Intent(
-            Intent.ACTION_VIEW,
-            Uri.parse("geo:$query?q=$query")
-        ).setPackage(GOOGLE_MAPS_PACKAGE)
-        try {
-            startActivity(mapsIntent)
-        } catch (_: ActivityNotFoundException) {
-            val browserIntent = Intent(
-                Intent.ACTION_VIEW,
-                Uri.parse("https://maps.google.com/?q=$query")
-            )
-            try {
-                startActivity(browserIntent)
-            } catch (_: ActivityNotFoundException) {
-                showCoordinates(coordinate)
-            }
+        binding.locationCoordinates.text = coordinate?.let(::formatCoordinate) ?: when {
+            !hasPermission -> getString(R.string.location_permission_needed)
+            locationUnavailable -> getString(R.string.sos_location_unavailable)
+            else -> getString(R.string.location_pending)
         }
     }
 
     private fun openCurrentLocation() {
-        val coordinate = viewModel.dashboardState.value.coordinate
-        if (coordinate == null) {
-            Toast.makeText(
-                requireContext(),
-                getString(R.string.location_pending),
-                Toast.LENGTH_SHORT
-            ).show()
+        if (!hasLocationPermission()) {
+            requestLocationIfNeeded()
             return
         }
-        openMaps(coordinate)
+        SafeLocationMap.open(this, viewModel.dashboardState.value.coordinate)
     }
 
-    private fun showCoordinates(coordinate: PhoneCoordinate) {
-        AlertDialog.Builder(requireContext())
-            .setTitle(R.string.map_coordinates_title)
-            .setMessage(
-                getString(
-                    R.string.map_coordinates_message,
-                    formatCoordinate(coordinate)
-                )
-            )
-            .setPositiveButton(android.R.string.ok, null)
-            .show()
+    private fun openSosLocation() {
+        SafeLocationMap.open(
+            this,
+            SafeLocationMap.coordinate(viewModel.dashboardState.value.sosEvent),
+            R.string.sos_location_unavailable
+        )
     }
 
-    private fun formatCoordinate(coordinate: PhoneCoordinate): String = String.format(
-        Locale.US,
-        "%.5f, %.5f",
-        coordinate.latitude,
-        coordinate.longitude
-    )
-
-    private fun formatMapCoordinate(coordinate: PhoneCoordinate): String = String.format(
-        Locale.US,
-        "%.5f,%.5f",
-        coordinate.latitude,
-        coordinate.longitude
-    )
+    private fun formatCoordinate(coordinate: PhoneCoordinate): String =
+        SafeLocationMap.formatCoordinate(coordinate)
 
     override fun onDestroyView() {
         _binding = null
         super.onDestroyView()
-    }
-
-    private companion object {
-        const val GOOGLE_MAPS_PACKAGE = "com.google.android.apps.maps"
     }
 }

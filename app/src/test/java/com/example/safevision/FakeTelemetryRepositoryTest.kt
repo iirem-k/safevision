@@ -1,6 +1,8 @@
 package com.example.safevision
 
 import com.example.safevision.data.FakeTelemetryRepository
+import com.example.safevision.data.SosEvent
+import com.example.safevision.data.SosTriggerRules
 import com.example.safevision.data.SosStatus
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -37,5 +39,26 @@ class FakeTelemetryRepositoryTest {
         assertEquals(SosStatus.CLOSED, repository.telemetry.value.sosStatus)
         assertFalse(repository.telemetry.value.sosStatus!!.isActive)
         assertTrue(repository.telemetry.value.obstacles.all { it.state != "Kritik" })
+    }
+
+    @Test
+    fun sosEventCanBePublishedWithoutLocation() {
+        val repository = FakeTelemetryRepository()
+        val event = SosEvent(
+            reason = "ground_pit",
+            triggeredAt = "2026-12-10T12:00:00Z"
+        )
+
+        repository.recordSosEvent(event)
+
+        assertEquals(event, repository.latestSosEvent.value)
+    }
+
+    @Test
+    fun onlyExplicitGroundHazardsTriggerGroundPitSos() {
+        assertTrue(SosTriggerRules.isGroundPitAlert("pit detected"))
+        assertTrue(SosTriggerRules.isGroundPitAlert("Kritik"))
+        assertFalse(SosTriggerRules.isGroundPitAlert("safe"))
+        assertFalse(SosTriggerRules.isGroundPitAlert(null))
     }
 }

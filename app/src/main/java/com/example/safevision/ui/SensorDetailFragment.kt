@@ -38,26 +38,14 @@ class SensorDetailFragment : Fragment(R.layout.fragment_sensor_detail) {
         )
         binding.groundSensorCard.sensorName.text = "Zemin / çukur"
         binding.groundSensorCard.sensorModel.text = "VL53L0X"
-        binding.groundSensorCard.sensorValue.text = "12 cm"
-        binding.groundSensorCard.sensorBadge.text = "Kalibre · Güvenli"
-
         binding.accelX.metricLabel.text = "İvme X"
-        binding.accelX.metricValue.text = "0.02g"
         binding.accelY.metricLabel.text = "İvme Y"
-        binding.accelY.metricValue.text = "-0.98g"
         binding.accelZ.metricLabel.text = "İvme Z"
-        binding.accelZ.metricValue.text = "0.12g"
 
         binding.motorLeft.motorName.text = "Sol"
-        binding.motorLeft.motorStatus.text = "Kapalı"
         binding.motorFront.motorName.text = "Ön"
-        binding.motorFront.motorStatus.text = "Açık"
-        binding.motorFront.motorStatus.setBackgroundResource(R.drawable.bg_badge_warning)
-        binding.motorFront.motorStatus.setTextColor(
-            ContextCompat.getColor(requireContext(), R.color.warning)
-        )
+        binding.motorFront.motorStatus.text = "—"
         binding.motorRight.motorName.text = "Sağ"
-        binding.motorRight.motorStatus.text = "Kapalı"
 
         viewLifecycleOwner.lifecycleScope.launch {
             viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
@@ -65,7 +53,8 @@ class SensorDetailFragment : Fragment(R.layout.fragment_sensor_detail) {
                     state.telemetry.obstacles.forEach { reading ->
                         when (reading.direction) {
                             "Sol" -> {
-                                binding.leftSensorCard.sensorValue.text = "${reading.distanceCm} cm"
+                                binding.leftSensorCard.sensorValue.text =
+                                    reading.distanceCm?.let { "$it cm" } ?: "—"
                                 binding.leftSensorCard.sensorBadge.text = reading.state
                                 binding.leftSensorCard.sensorBadge.setBackgroundResource(
                                     badgeBackground(reading.state)
@@ -75,7 +64,8 @@ class SensorDetailFragment : Fragment(R.layout.fragment_sensor_detail) {
                                 )
                             }
                             "Ön" -> {
-                                binding.frontSensorCard.sensorValue.text = "${reading.distanceCm} cm"
+                                binding.frontSensorCard.sensorValue.text =
+                                    reading.distanceCm?.let { "$it cm" } ?: "—"
                                 binding.frontSensorCard.sensorBadge.text = reading.state
                                 binding.frontSensorCard.sensorBadge.setBackgroundResource(
                                     badgeBackground(reading.state)
@@ -85,7 +75,8 @@ class SensorDetailFragment : Fragment(R.layout.fragment_sensor_detail) {
                                 )
                             }
                             "Sağ" -> {
-                                binding.rightSensorCard.sensorValue.text = "${reading.distanceCm} cm"
+                                binding.rightSensorCard.sensorValue.text =
+                                    reading.distanceCm?.let { "$it cm" } ?: "—"
                                 binding.rightSensorCard.sensorBadge.text = reading.state
                                 binding.rightSensorCard.sensorBadge.setBackgroundResource(
                                     badgeBackground(reading.state)
@@ -95,6 +86,29 @@ class SensorDetailFragment : Fragment(R.layout.fragment_sensor_detail) {
                                 )
                             }
                         }
+                    }
+                    val telemetry = state.telemetry
+                    binding.deviceTelemetryTitle.text = "${telemetry.deviceId} · canlı telemetri"
+                    telemetry.groundDistanceCm?.let {
+                        binding.groundSensorCard.sensorValue.text = "$it cm"
+                    } ?: run {
+                        binding.groundSensorCard.sensorValue.text = "—"
+                    }
+                    val groundStatus = telemetry.groundStatus
+                        ?: if (telemetry.groundCalibrated == true) "Kalibre" else null
+                    binding.groundSensorCard.sensorBadge.text =
+                        listOfNotNull(telemetry.groundCalibrated?.let {
+                            if (it) "Kalibre" else "Kalibre değil"
+                        }, groundStatus).distinct().joinToString(" · ").ifBlank { "—" }
+
+                    binding.accelX.metricValue.text = telemetry.accelerometerX
+                    binding.accelY.metricValue.text = telemetry.accelerometerY
+                    binding.accelZ.metricValue.text = telemetry.accelerometerZ
+                    telemetry.leftMotorActive?.let {
+                        bindMotorStatus(binding.motorLeft.motorStatus, it)
+                    }
+                    telemetry.rightMotorActive?.let {
+                        bindMotorStatus(binding.motorRight.motorStatus, it)
                     }
                     binding.phoneLocationAccuracy.text = state.coordinate?.let {
                         "±${it.accuracyMeters.toInt()} m"
@@ -128,5 +142,19 @@ class SensorDetailFragment : Fragment(R.layout.fragment_sensor_detail) {
         "Kritik" -> R.color.critical
         "Uyarı" -> R.color.warning
         else -> R.color.safe
+    }
+
+    private fun bindMotorStatus(statusView: android.widget.TextView, active: Boolean) {
+        val status = if (active) "Açık" else "Kapalı"
+        statusView.text = status
+        statusView.setBackgroundResource(
+            if (active) R.drawable.bg_badge_warning else R.drawable.bg_badge_safe
+        )
+        statusView.setTextColor(
+            ContextCompat.getColor(
+                requireContext(),
+                if (active) R.color.warning else R.color.safe
+            )
+        )
     }
 }

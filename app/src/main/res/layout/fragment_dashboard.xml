@@ -592,7 +592,7 @@
                 <TextView
                     android:id="@+id/sos_actor"
                     android:layout_width="match_parent"
-                    android:layout_height="15dp"
+                    android:layout_height="wrap_content"
                     android:layout_marginTop="12dp"
                     android:text="İşlemi yapan: yakin@ornek.com · 14:33"
                     android:textColor="@color/muted"

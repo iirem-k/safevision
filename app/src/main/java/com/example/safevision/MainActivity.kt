@@ -12,7 +12,7 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.lifecycleScope
 import androidx.navigation.fragment.NavHostFragment
 import androidx.navigation.ui.setupWithNavController
-import com.example.safevision.data.FakeTelemetryRepository
+import com.example.safevision.data.FirebaseTelemetryRepository
 import com.example.safevision.databinding.ActivityMainBinding
 import com.example.safevision.location.PhoneLocationTracker
 import com.example.safevision.ui.AppViewModel
@@ -37,9 +37,8 @@ class MainActivity : AppCompatActivity() {
         binding = ActivityMainBinding.inflate(layoutInflater)
         setContentView(binding.root)
 
-        val repository = FakeTelemetryRepository()
         val locationTracker = PhoneLocationTracker(applicationContext)
-        val factory = AppViewModel.Factory(repository, locationTracker)
+        val factory = AppViewModel.Factory({ FirebaseTelemetryRepository() }, locationTracker)
         appViewModel = ViewModelProvider(this, factory)[AppViewModel::class.java]
         val navHost = supportFragmentManager.findFragmentById(R.id.nav_host) as NavHostFragment
         val navController = navHost.navController

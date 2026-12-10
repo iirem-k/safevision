@@ -7,6 +7,8 @@ import kotlinx.coroutines.flow.asStateFlow
 class FakeTelemetryRepository : TelemetryRepository {
     private val _telemetry = MutableStateFlow(TelemetrySnapshot())
     override val telemetry: StateFlow<TelemetrySnapshot> = _telemetry.asStateFlow()
+    private val _latestSosEvent = MutableStateFlow<SosEvent?>(null)
+    override val latestSosEvent: StateFlow<SosEvent?> = _latestSosEvent.asStateFlow()
     private val normalObstacles = TelemetrySnapshot().obstacles
 
     override fun toggleTestScenario() {
@@ -26,6 +28,10 @@ class FakeTelemetryRepository : TelemetryRepository {
         )
     }
 
+    override fun beginSos() {
+        _telemetry.value = _telemetry.value.copy(sosStatus = SosStatus.NEW)
+    }
+
     override fun advanceSos() {
         val status = _telemetry.value.sosStatus ?: return
         val nextStatus = status.next()
@@ -33,5 +39,9 @@ class FakeTelemetryRepository : TelemetryRepository {
             obstacles = if (nextStatus == SosStatus.CLOSED) normalObstacles else _telemetry.value.obstacles,
             sosStatus = nextStatus
         )
+    }
+
+    override fun recordSosEvent(event: SosEvent) {
+        _latestSosEvent.value = event
     }
 }

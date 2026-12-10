@@ -25,9 +25,10 @@
             android:textStyle="bold" />
 
         <TextView
+            android:id="@+id/device_telemetry_title"
             android:layout_width="wrap_content"
             android:layout_height="15dp"
-            android:text="BELT-01 · canlı telemetri"
+            android:text="SV-001 · canlı telemetri"
             android:textColor="@color/muted_light"
             android:textSize="12sp" />
     </LinearLayout>
