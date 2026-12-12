@@ -87,6 +87,7 @@ internal object SafeLocationMap {
     fun formatReason(reason: String): String = when (reason.trim().lowercase()) {
         "ground_pit", "ground", "pit", "pit detected", "hole", "hole detected" ->
             "Zemin / çukur"
+        "ground_rise", "step", "stairs", "stair" -> "Zemin / basamak"
         "emergency" -> "Acil durum"
         else -> reason
     }

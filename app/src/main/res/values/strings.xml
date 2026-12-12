@@ -2,6 +2,8 @@
     <string name="app_name">SafeVision</string>
     <string name="brand_subtitle">Akıllı Engel Algılama ve İzleme</string>
     <string name="sign_in_title">Yetkili Yakın Girişi</string>
+    <string name="sign_in_button">Giriş yap</string>
+    <string name="sign_in_progress">Giriş yapılıyor…</string>
     <string name="register_title">Yetkili Yakın Kaydı</string>
     <string name="email_label">E-posta</string>
     <string name="password_label">Şifre</string>
@@ -29,4 +31,20 @@
     <string name="map_coordinates_message">%1$s</string>
     <string name="sos_location_unavailable">SOS konumu alınamadı.</string>
     <string name="phone_location_unavailable">Konum hizmeti kullanılamıyor.</string>
+    <string name="ground_validation_title">Zemin doğrulama (VL53L1X + kamera)</string>
+    <string name="ground_unknown">Zemin durumu bilinmiyor</string>
+    <string name="camera_off_tof_only">Kamera kapalı · Yalnızca ToF</string>
+    <string name="ground_camera_preview_description">Zemin doğrulaması için canlı kamera önizlemesi</string>
+    <string name="camera_enable">Kamera teyidini aç</string>
+    <string name="camera_disable">Kamera teyidini kapat</string>
+    <string name="camera_permission_required">Kamera izni gerekli · Yalnızca ToF</string>
+    <string name="camera_starting">Kamera başlatılıyor…</string>
+    <string name="camera_active">Kamera teyidi aktif · 3 kare/sn</string>
+    <string name="camera_unavailable">Kamera kullanılamıyor · Yalnızca ToF</string>
+    <string name="ground_camera_limit">Görüntü cihazda analiz edilir; kamera kapalıysa zemin uyarıları yalnızca ToF verisine dayanır.</string>
+    <string name="ground_live_history_heading">Canlı zemin durumu · tarihsel kayıt değildir</string>
+    <string name="ground_alert_confirmed">Doğrulanmış zemin tehlikesi · acil uyarı</string>
+    <string name="ground_alert_unverified">Olası zemin tehlikesi · teyit bekleniyor</string>
+    <string name="ground_alert_calibrating">Zemin sensörü kalibre ediliyor</string>
+    <string name="ground_alert_unknown">Zemin durumu bilinmiyor</string>
 </resources>

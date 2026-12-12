@@ -52,7 +52,7 @@ class FirebaseTelemetryMapperTest {
         assertEquals("Güvenli", telemetry.obstacles[2].state)
         assertEquals(12, telemetry.groundDistanceCm)
         assertTrue(telemetry.groundCalibrated!!)
-        assertEquals("Güvenli", telemetry.groundStatus)
+        assertEquals("normal", telemetry.groundStatus)
         assertNull(telemetry.obstacles[1].distanceCm)
         assertNull(telemetry.obstacles[2].distanceCm)
         assertEquals("0.25g", telemetry.accelerometerX)
@@ -103,5 +103,27 @@ class FirebaseTelemetryMapperTest {
     @Test
     fun deviceTelemetryPathIsBuiltFromTheRequestedDeviceId() {
         assertEquals("devices/SV-001/telemetry", FirebaseTelemetryPaths.telemetry("SV-001"))
+    }
+
+    @Test
+    fun groundStatusVariantsRemainAvailableForHybridValidation() {
+        val telemetry = FirebaseTelemetryMapper.map(
+            mapOf(
+                "ground" to mapOf(
+                    "calibrated" to false,
+                    "status" to "possible_rise"
+                )
+            ),
+            "SV-001"
+        )
+
+        assertEquals("possible_rise", telemetry.groundStatus)
+        assertFalse(telemetry.groundCalibrated!!)
+
+        val calibrating = FirebaseTelemetryMapper.map(
+            mapOf("ground" to mapOf("status" to "calibrating")),
+            "SV-001"
+        )
+        assertEquals("calibrating", calibrating.groundStatus)
     }
 }

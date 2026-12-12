@@ -364,6 +364,73 @@
             </LinearLayout>
 
             <LinearLayout
+                android:id="@+id/ground_camera_card"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="12dp"
+                android:background="@drawable/bg_card"
+                android:orientation="vertical"
+                android:padding="15dp">
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="@string/ground_validation_title"
+                    android:textColor="@color/ink"
+                    android:textSize="15sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:id="@+id/ground_validation_status"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="6dp"
+                    android:text="@string/ground_unknown"
+                    android:textColor="@color/muted"
+                    android:textSize="13sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:id="@+id/ground_camera_status"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="4dp"
+                    android:text="@string/camera_off_tof_only"
+                    android:textColor="@color/muted"
+                    android:textSize="12sp" />
+
+                <androidx.camera.view.PreviewView
+                    android:id="@+id/ground_camera_preview"
+                    android:layout_width="match_parent"
+                    android:layout_height="132dp"
+                    android:layout_marginTop="8dp"
+                    android:contentDescription="@string/ground_camera_preview_description"
+                    android:visibility="gone" />
+
+                <TextView
+                    android:id="@+id/ground_camera_toggle"
+                    android:layout_width="match_parent"
+                    android:layout_height="44dp"
+                    android:layout_marginTop="8dp"
+                    android:background="@drawable/bg_button_outline"
+                    android:clickable="true"
+                    android:focusable="true"
+                    android:gravity="center"
+                    android:text="@string/camera_enable"
+                    android:textColor="@color/teal"
+                    android:textSize="14sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="6dp"
+                    android:text="@string/ground_camera_limit"
+                    android:textColor="@color/muted"
+                    android:textSize="11sp" />
+            </LinearLayout>
+
+            <LinearLayout
                 android:id="@+id/location_card"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
@@ -515,6 +582,7 @@
                     android:textStyle="bold" />
 
                 <LinearLayout
+                    android:id="@+id/active_alert_badge"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="6dp"
@@ -536,6 +604,7 @@
                         android:layout_width="wrap_content"
                         android:layout_height="15dp"
                         android:layout_marginStart="6dp"
+                        android:id="@+id/active_alert_status"
                         android:text="@string/no_active_alerts"
                         android:textColor="@color/safe"
                         android:textSize="12sp"

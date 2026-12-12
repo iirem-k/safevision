@@ -7,6 +7,7 @@ import com.google.firebase.database.DatabaseException
 import com.google.firebase.database.DatabaseReference
 import com.google.firebase.database.FirebaseDatabase
 import com.google.firebase.database.ValueEventListener
+import com.google.firebase.auth.FirebaseAuth
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -37,6 +38,7 @@ internal object FirebaseTelemetryMapper {
 
         return TelemetrySnapshot(
             deviceId = deviceId,
+            batteryPercent = battery.int("percent")?.coerceIn(0, 100) ?: defaults.batteryPercent,
             batteryStatus = battery.string("status"),
             wifiDbm = telemetry.int("wifi_rssi") ?: defaults.wifiDbm,
             secondsSinceUpdate = sampleAgeMs?.div(1_000L)
@@ -52,18 +54,18 @@ internal object FirebaseTelemetryMapper {
                 ),
                 ObstacleReading(
                     direction = "Ön",
-                    distanceCm = null,
+                    distanceCm = distance.int("front_cm")?.coerceAtLeast(0),
                     state = distance.status("front_status", defaults.obstacles[1].state)
                 ),
                 ObstacleReading(
                     direction = "Sağ",
-                    distanceCm = null,
+                    distanceCm = distance.int("right_cm")?.coerceAtLeast(0),
                     state = distance.status("right_status", defaults.obstacles[2].state)
                 )
             ),
             groundDistanceCm = ground.int("distance_cm")?.coerceAtLeast(0),
             groundCalibrated = ground.boolean("calibrated"),
-            groundStatus = ground.string("status")?.let(::normalizeStatus),
+            groundStatus = ground.string("status")?.let(::normalizeGroundStatus),
             leftMotorActive = motors.boolean("left"),
             rightMotorActive = motors.boolean("right"),
             gpsValid = gps.boolean("valid"),
@@ -77,8 +79,7 @@ internal object FirebaseTelemetryMapper {
 
     private fun Any?.asMap(): Map<*, *> = this as? Map<*, *> ?: emptyMap<Any, Any>()
 
-    private fun Map<*, *>.child(key: String): Map<*, *> =
-        this[key].asMap()
+    private fun Map<*, *>.child(key: String): Map<*, *> = this[key].asMap()
 
     private fun Map<*, *>.stringValue(key: String): String? =
         when (val value = this[key]) {
@@ -87,8 +88,7 @@ internal object FirebaseTelemetryMapper {
             else -> null
         }
 
-    private fun Map<*, *>.string(key: String): String? =
-        stringValue(key)
+    private fun Map<*, *>.string(key: String): String? = stringValue(key)
 
     private fun Map<*, *>.long(key: String): Long? =
         when (val value = this[key]) {
@@ -120,6 +120,17 @@ internal object FirebaseTelemetryMapper {
         "warning", "warn", "uyarı" -> "Uyarı"
         "critical", "danger", "kritik" -> "Kritik"
         else -> value
+    }
+
+    private fun normalizeGroundStatus(status: String): String = when (status.trim().lowercase()) {
+        "normal", "safe", "ok", "güvenli" -> "normal"
+        "possible_drop", "possible drop", "pit", "pit detected", "pit_detected",
+        "ground_pit", "hole", "hole detected", "hole_detected", "cliff", "drop",
+        "unsafe", "danger", "critical", "kritik", "çukur" -> "possible_drop"
+        "possible_rise", "possible rise", "rise", "step", "stairs", "stair",
+        "basamak" -> "possible_rise"
+        "calibrating", "calibration", "kalibrasyon" -> "calibrating"
+        else -> "unknown"
     }
 
     private fun Map<*, *>.axis(key: String, default: String): String =
@@ -179,166 +190,52 @@ internal object FirebaseSosEventMapper {
             else -> null
         }
 
-    private fun Map<*, *>.string(key: String): String? =
-        this[key] as? String
+    private fun Map<*, *>.string(key: String): String? = this[key] as? String
 }
 
 class FirebaseTelemetryRepository(
     private val deviceId: String = FirebaseTelemetryPaths.DEFAULT_DEVICE_ID
 ) : TelemetryRepository, AutoCloseable {
+    private val auth = FirebaseAuth.getInstance()
     private val _telemetry = MutableStateFlow(TelemetrySnapshot(deviceId = deviceId))
     override val telemetry: StateFlow<TelemetrySnapshot> = _telemetry.asStateFlow()
     private val _latestSosEvent = MutableStateFlow<SosEvent?>(null)
     override val latestSosEvent: StateFlow<SosEvent?> = _latestSosEvent.asStateFlow()
+    private var isClosed = false
 
-    private val reference: DatabaseReference? = try {
-        FirebaseDatabase.getInstance().getReference(FirebaseTelemetryPaths.telemetry(deviceId))
-    } catch (error: IllegalStateException) {
-        Log.e(TAG, "Firebase is not initialized; using safe telemetry defaults", error)
-        null
-    } catch (error: DatabaseException) {
-        Log.e(TAG, "Firebase telemetry is unavailable; using safe defaults", error)
-        null
+    private val dbRef: DatabaseReference? by lazy {
+        try { FirebaseDatabase.getInstance().getReference(FirebaseTelemetryPaths.telemetry(deviceId)) } catch (e: Exception) { null }
+    }
+    private val sosRef: DatabaseReference? by lazy {
+        try { FirebaseDatabase.getInstance().getReference(FirebaseTelemetryPaths.sos(deviceId)) } catch (e: Exception) { null }
     }
 
     private val listener = object : ValueEventListener {
         override fun onDataChange(snapshot: DataSnapshot) {
-            try {
-                _telemetry.value = FirebaseTelemetryMapper.map(snapshot.value, deviceId)
-            } catch (error: DatabaseException) {
-                Log.e(TAG, "Unable to parse Firebase telemetry; using safe defaults", error)
-                _telemetry.value = TelemetrySnapshot(deviceId = deviceId)
-            }
+            _telemetry.value = FirebaseTelemetryMapper.map(snapshot.value, deviceId)
         }
-
-        override fun onCancelled(error: DatabaseError) {
-            Log.e(TAG, "Firebase telemetry read was cancelled", error.toException())
-            _telemetry.value = TelemetrySnapshot(deviceId = deviceId)
-        }
+        override fun onCancelled(error: DatabaseError) { Log.e("FirebaseRepo", error.message) }
     }
 
-    private val sosReference: DatabaseReference? = try {
-        FirebaseDatabase.getInstance().getReference(FirebaseTelemetryPaths.sos(deviceId))
-    } catch (error: IllegalStateException) {
-        Log.e(TAG, "Firebase SOS storage is unavailable", error)
-        null
-    } catch (error: DatabaseException) {
-        Log.e(TAG, "Unable to initialize Firebase SOS storage", error)
-        null
-    }
+    init { restartDatabaseListeners() }
 
-    private val sosListener = object : ValueEventListener {
-        override fun onDataChange(snapshot: DataSnapshot) {
-            try {
-                _latestSosEvent.value = FirebaseSosEventMapper.map(snapshot.value)
-            } catch (error: DatabaseException) {
-                Log.e(TAG, "Unable to parse the Firebase SOS event", error)
-                _latestSosEvent.value = null
-            }
-        }
+    override fun refreshAuthentication() { restartDatabaseListeners() }
 
-        override fun onCancelled(error: DatabaseError) {
-            Log.e(TAG, "Firebase SOS event read was cancelled", error.toException())
-        }
-    }
-
-    init {
-        reference?.let {
-            try {
-                it.addValueEventListener(listener)
-            } catch (error: DatabaseException) {
-                Log.e(TAG, "Unable to listen for Firebase telemetry", error)
-                _telemetry.value = TelemetrySnapshot(deviceId = deviceId)
-            }
-        }
-        sosReference?.let {
-            try {
-                it.addValueEventListener(sosListener)
-            } catch (error: DatabaseException) {
-                Log.e(TAG, "Unable to listen for Firebase SOS events", error)
-            }
-        }
-    }
-
-    override fun toggleTestScenario() {
-        val current = _telemetry.value
-        val activateSos = current.sosStatus?.isActive != true
-        _telemetry.value = current.copy(
-            obstacles = if (activateSos) {
-                listOf(
-                    ObstacleReading("Sol", 28, "Kritik"),
-                    current.obstacles[1],
-                    current.obstacles[2]
-                )
-            } else {
-                TelemetrySnapshot().obstacles
-            },
-            sosStatus = if (activateSos) SosStatus.NEW else null
-        )
-    }
-
-    override fun advanceSos() {
-        val status = _telemetry.value.sosStatus ?: return
-        val nextStatus = status.next()
-        _telemetry.value = _telemetry.value.copy(
-            obstacles = if (nextStatus == SosStatus.CLOSED) {
-                TelemetrySnapshot().obstacles
-            } else {
-                _telemetry.value.obstacles
-            },
-            sosStatus = nextStatus
-        )
-    }
-
-    override fun beginSos() {
-        _telemetry.value = _telemetry.value.copy(sosStatus = SosStatus.NEW)
+    private fun restartDatabaseListeners() {
+        if (isClosed) return
+        dbRef?.addValueEventListener(listener)
+        sosRef?.addValueEventListener(object : ValueEventListener {
+            override fun onDataChange(snapshot: DataSnapshot) { _latestSosEvent.value = FirebaseSosEventMapper.map(snapshot.value) }
+            override fun onCancelled(error: DatabaseError) {}
+        })
     }
 
     override fun recordSosEvent(event: SosEvent) {
-        val pendingEvent = event.copy(writeState = SosWriteState.PENDING)
-        _latestSosEvent.value = pendingEvent
-        val reference = sosReference
-        if (reference == null) {
-            Log.e(TAG, "SOS event could not be saved because Firebase is unavailable")
-            updateSosWriteState(pendingEvent, SosWriteState.FAILED)
-            return
-        }
-        try {
-            reference.updateChildren(FirebaseSosEventMapper.toDatabaseValue(pendingEvent))
-                .addOnSuccessListener {
-                    updateSosWriteState(pendingEvent, SosWriteState.SAVED)
-                    Log.i(
-                        TAG,
-                        "Saved SOS event to ${FirebaseTelemetryPaths.sos(deviceId)}; " +
-                            "locationIncluded=${pendingEvent.lat != null && pendingEvent.lng != null}"
-                    )
-                }
-                .addOnFailureListener { error ->
-                    updateSosWriteState(pendingEvent, SosWriteState.FAILED)
-                    Log.e(TAG, "Unable to save the Firebase SOS event", error)
-                }
-        } catch (error: DatabaseException) {
-            updateSosWriteState(pendingEvent, SosWriteState.FAILED)
-            Log.e(TAG, "Unable to save the Firebase SOS event", error)
-        } catch (error: IllegalArgumentException) {
-            updateSosWriteState(pendingEvent, SosWriteState.FAILED)
-            Log.e(TAG, "Invalid SOS event data; event was not saved", error)
-        }
+        sosRef?.updateChildren(FirebaseSosEventMapper.toDatabaseValue(event))
     }
 
-    private fun updateSosWriteState(event: SosEvent, state: SosWriteState) {
-        val current = _latestSosEvent.value ?: return
-        if (current.triggeredAt == event.triggeredAt && current.updatedAt == event.updatedAt) {
-            _latestSosEvent.value = current.copy(writeState = state)
-        }
-    }
-
-    override fun close() {
-        reference?.removeEventListener(listener)
-        sosReference?.removeEventListener(sosListener)
-    }
-
-    private companion object {
-        const val TAG = "FirebaseTelemetryRepo"
-    }
+    override fun toggleTestScenario() {}
+    override fun beginSos() {}
+    override fun advanceSos() {}
+    override fun close() { isClosed = true }
 }

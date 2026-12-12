@@ -1,6 +1,7 @@
 package com.example.safevision
 
 import android.os.Bundle
+import android.util.Log
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.SystemBarStyle
 import androidx.appcompat.app.AppCompatActivity
@@ -11,7 +12,7 @@ import androidx.core.view.isVisible
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.lifecycleScope
 import androidx.navigation.fragment.NavHostFragment
-import androidx.navigation.ui.setupWithNavController
+import androidx.navigation.navOptions
 import com.example.safevision.data.FirebaseTelemetryRepository
 import com.example.safevision.databinding.ActivityMainBinding
 import com.example.safevision.location.PhoneLocationTracker
@@ -42,7 +43,26 @@ class MainActivity : AppCompatActivity() {
         appViewModel = ViewModelProvider(this, factory)[AppViewModel::class.java]
         val navHost = supportFragmentManager.findFragmentById(R.id.nav_host) as NavHostFragment
         val navController = navHost.navController
-        binding.bottomNavigation.setupWithNavController(navController)
+        binding.bottomNavigation.setOnItemSelectedListener { item ->
+            if (navController.currentDestination?.id == item.itemId) {
+                return@setOnItemSelectedListener true
+            }
+            val options = navOptions {
+                launchSingleTop = true
+                restoreState = true
+                popUpTo(R.id.dashboardFragment) {
+                    inclusive = false
+                    saveState = true
+                }
+            }
+            try {
+                navController.navigate(item.itemId, null, options)
+                true
+            } catch (error: IllegalArgumentException) {
+                Log.w(TAG, "Unable to navigate to bottom item id=${item.itemId}", error)
+                false
+            }
+        }
         var isDashboardVisible = false
         var isSosActive = false
 
@@ -58,6 +78,7 @@ class MainActivity : AppCompatActivity() {
 
         navController.addOnDestinationChangedListener { _, destination, _ ->
             isDashboardVisible = destination.id == R.id.dashboardFragment
+            binding.bottomNavigation.menu.findItem(destination.id)?.isChecked = true
             binding.bottomNavigation.isVisible = destination.id in setOf(
                 R.id.dashboardFragment,
                 R.id.sensorDetailFragment,
@@ -91,5 +112,10 @@ class MainActivity : AppCompatActivity() {
                 updateStatusBarBackground()
             }
         }
+
+    }
+
+    private companion object {
+        const val TAG = "MainActivity"
     }
 }

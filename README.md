@@ -26,4 +26,11 @@ SafeVision, XML ve ViewBinding kullanan bir Android/Kotlin uygulama prototipidir
 ./gradlew :app:testDebugUnitTest
 ```
 
-Giriş prototipinde geçerli e-posta ve boş olmayan bir parola ile devam edilebilir; kimlik doğrulama sunucusu henüz bağlı değildir.
+Giriş, Firebase Authentication e-posta/şifre sağlayıcısını kullanır ve Firebase'de mevcut bir hesap gerektirir. Başarılı girişten sonra Realtime Database dinleyicileri yeniden başlatılır. Kayıt ekranı henüz Firebase Authentication kullanıcı kaydı oluşturmaz.
+
+## Hibrit zemin doğrulama
+
+- Paneldeki **Kamera teyidini aç** düğmesi CameraX önizlemesini ve düşük hızlı (yaklaşık 3 kare/sn) yerel kare analizini kullanıcı izniyle başlatır. Kareler cihaz dışına gönderilmez veya kaydedilmez.
+- Kamera izni yoksa, kamera bulunamazsa ya da açılamazsa uygulama yalnızca VL53L1X/ToF telemetrisiyle çalışmaya devam eder. Sensörün `possible_drop` / `possible_rise` durumları doğrulanmamış olası uyarı olarak gösterilir; kalibrasyon kararsızlığında alarm doğrulaması yapılmaz.
+- Alt görüntü bölgesindeki tutarlı yatay parlaklık geçişi, ToF yönüyle eşleşirse ve son 1,5 saniye içinde görülmüşse kamera teyidi sayılır. Bu basit görsel ipucu derinlik ölçümü veya güvenlik garantisi değildir; yalnızca eşleşen kamera + ToF sonucu yüksek öncelikli doğrulama ve zemin SOS akışını tetikler.
+- Panel, Sensör Detayı ve Olay Geçmişi canlı doğrulama etiketini gösterir. Olay Geçmişi'ndeki bu zemin satırı anlık telemetridir; Firebase geçmiş şeması yalnızca mevcut SOS olayını tuttuğundan eski zemin örnekleri eklenmez.

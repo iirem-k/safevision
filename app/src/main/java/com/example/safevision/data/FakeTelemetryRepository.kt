@@ -9,7 +9,11 @@ class FakeTelemetryRepository : TelemetryRepository {
     override val telemetry: StateFlow<TelemetrySnapshot> = _telemetry.asStateFlow()
     private val _latestSosEvent = MutableStateFlow<SosEvent?>(null)
     override val latestSosEvent: StateFlow<SosEvent?> = _latestSosEvent.asStateFlow()
-    private val normalObstacles = TelemetrySnapshot().obstacles
+    private val normalObstacles = listOf(
+        ObstacleReading("Sol", 120, "Güvenli"),
+        ObstacleReading("Ön", 85, "Uyarı"),
+        ObstacleReading("Sağ", 150, "Güvenli")
+    )
 
     override fun toggleTestScenario() {
         val current = _telemetry.value
@@ -44,4 +48,6 @@ class FakeTelemetryRepository : TelemetryRepository {
     override fun recordSosEvent(event: SosEvent) {
         _latestSosEvent.value = event
     }
+
+    override fun refreshAuthentication() = Unit
 }

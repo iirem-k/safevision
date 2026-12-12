@@ -92,7 +92,6 @@
                 android:paddingStart="14dp"
                 android:paddingEnd="14dp"
                 android:singleLine="true"
-                android:text="yakin@ornek.com"
                 android:textColor="@color/ink"
                 android:textColorHint="@color/muted"
                 android:textSize="16sp" />
@@ -116,7 +115,6 @@
                 android:paddingStart="14dp"
                 android:paddingEnd="14dp"
                 android:singleLine="true"
-                android:text="safevision"
                 android:textColor="@color/ink"
                 android:textSize="16sp" />
 
@@ -134,7 +132,7 @@
                 android:textColor="@color/critical"
                 android:textSize="13sp"
                 android:textStyle="bold"
-                android:visibility="visible" />
+                android:visibility="gone" />
 
                 <TextView
                 android:id="@+id/login_button"
@@ -145,7 +143,7 @@
                 android:clickable="true"
                 android:focusable="true"
                 android:gravity="center"
-                android:text="Giriş yap"
+                android:text="@string/sign_in_button"
                 android:textColor="@color/white"
                 android:textSize="16sp"
                 android:textStyle="bold" />
